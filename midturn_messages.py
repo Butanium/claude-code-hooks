@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Deliver team messages mid-turn, through a side channel next to the CLI's inbox.
+"""SUPERSEDED (2026-11-30, unwired from settings.json): the Claude Mod
+midturn-team-messages (claude-code-patches, mods/midturn-team-messages) does this
+without the repeat: it takes the message at `session.receive`, so the CLI never
+delivers it a second time at the end of the turn. Kept for reference.
+
+Deliver team messages mid-turn, through a side channel next to the CLI's inbox.
 
 The CLI's inbox poller moves a busy member's messages into memory and prunes
 them from inboxes/<name>.json within a second, then hands them over only when

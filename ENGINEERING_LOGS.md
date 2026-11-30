@@ -914,3 +914,13 @@ The hint printed the job's log relative to the shell's working directory at laun
 armed, so after a `cd` bgwatch looked for the file in the wrong place and gave up after its
 15 s wait for the file to appear. The hint now prints the absolute path. Same change in the
 bgwatch repo's `adoption/hooks/bgwatch_hint.py`, whose tests asserted the relative form.
+
+## 2026-11-30 — midturn_messages.py superseded by a mod, unwired
+
+Sessions answered the CLI's end-of-turn repeat of every message this hook had
+injected ("Already landed: this is a repeat", e.g. a lead on 2026-11-30). No
+settings hook can stop that repeat; a Claude Mod can: `midturn-team-messages`
+(claude-code-patches `mods/`) takes the message at `session.receive` and appends
+it after the running step's tool results, so it is delivered once. The PostToolUse
+wiring is removed from settings.json; the file and its tests stay for reference.
+While both ran, the mod replaced this hook's injected copy with a one-line stub.
