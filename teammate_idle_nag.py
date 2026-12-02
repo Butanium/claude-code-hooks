@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """TeammateIdle hook: nag teammates who go idle without replying to lead.
 
+"Lead" here is whoever spawned the teammate: team-lead, or the teammate named
+in its `spawnedBy` entry of the team config (nested-teammates cli patch,
+scripts/cli-patches/patches/nested-teammates.py), since that teammate gave it
+its task and waits on its replies.
+
 Skips firing if any of the following are true:
 - Teammate has in-flight background work (per inflight_tracker.py state).
 - Teammate already replied to the most recent plain-text lead message
@@ -99,12 +104,24 @@ def is_protocol_text(text: str) -> bool:
     return isinstance(parsed, dict) and "type" in parsed
 
 
-def first_lead_block_text(content: str) -> str | None:
-    """Inner text of the first team-lead <teammate-message> in content, or None."""
+def lead_name(team_name: str, teammate_name: str) -> str:
+    """The teammate's spawner from the team config, team-lead when not recorded."""
+    try:
+        config = json.loads((Path.home() / ".claude" / "teams" / team_name / "config.json").read_text())
+    except (OSError, json.JSONDecodeError, TypeError):
+        return "team-lead"
+    for m in config.get("members") or []:
+        if isinstance(m, dict) and m.get("name") == teammate_name:
+            return m.get("spawnedBy") or "team-lead"
+    return "team-lead"
+
+
+def first_lead_block_text(content: str, lead: str = "team-lead") -> str | None:
+    """Inner text of the first <teammate-message> from `lead` in content, or None."""
     if not isinstance(content, str) or "<teammate-message" not in content:
         return None
     for m in TEAMMATE_MSG_PATTERN.finditer(content):
-        if m.group(1) == "team-lead":
+        if m.group(1) == lead:
             return m.group(2)
     return None
 
@@ -131,8 +148,8 @@ def is_user_dm_entry(entry: dict) -> bool:
     return bool(content.strip())
 
 
-def send_to_lead_ids(entry: dict) -> list[str]:
-    """tool_use ids of SendMessage(to='team-lead', non-protocol) calls in this assistant entry."""
+def send_to_lead_ids(entry: dict, lead: str = "team-lead") -> list[str]:
+    """tool_use ids of SendMessage(to=lead, non-protocol) calls in this assistant entry."""
     if entry.get("type") != "assistant":
         return []
     content = entry.get("message", {}).get("content")
@@ -145,7 +162,7 @@ def send_to_lead_ids(entry: dict) -> list[str]:
         if c.get("type") != "tool_use" or c.get("name") != "SendMessage":
             continue
         inp = c.get("input", {})
-        if inp.get("to") != "team-lead":
+        if inp.get("to") != lead:
             continue
         msg = inp.get("message")
         if isinstance(msg, str) and not is_protocol_text(msg) and c.get("id"):
@@ -183,7 +200,7 @@ def has_silent_close(entry: dict) -> bool:
     return False
 
 
-def analyze_transcript(transcript_path: Path) -> tuple[bool, bool, bool, str]:
+def analyze_transcript(transcript_path: Path, lead: str = "team-lead") -> tuple[bool, bool, bool, str]:
     """Return (has_lead_msg, has_reply_to_lead, has_user_dm, lead_msg_uuid) for the relevant window."""
     if not transcript_path.exists():
         return False, False, False, ""
@@ -202,7 +219,7 @@ def analyze_transcript(transcript_path: Path) -> tuple[bool, bool, bool, str]:
         e = entries[i]
         if e.get("type") != "user":
             continue
-        body = first_lead_block_text(e.get("message", {}).get("content"))
+        body = first_lead_block_text(e.get("message", {}).get("content"), lead)
         if body is None or is_protocol_text(body):
             continue
         last_lead_idx = i
@@ -220,7 +237,7 @@ def analyze_transcript(transcript_path: Path) -> tuple[bool, bool, bool, str]:
     # by id, then mark has_reply when a non-errored result for one shows up.
     pending_send_ids: set[str] = set()
     for e in entries[last_lead_idx + 1 :]:
-        pending_send_ids.update(send_to_lead_ids(e))
+        pending_send_ids.update(send_to_lead_ids(e, lead))
         for tid, is_error in tool_result_outcomes(e):
             if tid in pending_send_ids and not is_error:
                 has_reply = True
@@ -287,7 +304,8 @@ def main() -> None:
     if has_inflight(session_id, str(transcript_path)):
         return
 
-    has_lead, has_reply, has_user_dm, lead_uuid = analyze_transcript(transcript_path)
+    lead = lead_name(data.get("team_name", ""), teammate_name)
+    has_lead, has_reply, has_user_dm, lead_uuid = analyze_transcript(transcript_path, lead)
     if not has_lead or has_reply:
         return
 
@@ -302,7 +320,7 @@ def main() -> None:
         return
 
     msg = (
-        "You received a message from team-lead and haven't replied via SendMessage. "
+        f"You received a message from {lead} and haven't replied via SendMessage. "
         "Send a reply before idling — even a brief 'noted' or 'on it' so the lead knows you saw it. "
         "If the lead's message was purely informational and needs no real response, a quick "
         "acknowledgement is still expected. If you deliberately chose silence (exchange already "
