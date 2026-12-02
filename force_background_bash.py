@@ -97,6 +97,8 @@ SLEEP_RE = re.compile(r"^\s*sleep\b")
 # silently made every patched binary read as unpatched.
 # 2.1.317+: `X=(!cn||cap!==void 0)&&pred(cmd),` and the flag is passed as
 # `canAutoBackground:X&&cap===void 0`.
+# 2.1.332+: the predicate is ORed with a flag-gated alternative,
+# `X=(…)&&(pred(cmd)||…),`, which the patch leaves in place behind `!0`.
 # Kept in sync with `patches/auto-background.py` in the patches repo: `_FLAG_RE`
 # is its FLAG_RE and `_PATCHED_TAIL` its PATCHED_TAIL.
 # `[\w$]` throughout: minified names may contain `$`.
@@ -106,7 +108,7 @@ _FLAG_RE = re.compile(re.escape(_FLAG) + rb"(" + _JSID + rb")(?:&&" + _JSID + rb
 _PATCHED_TAIL = (
     rb"=(?:!" + _JSID + rb"&&(?:" + _JSID + rb"===void 0&&)?"
     rb"|\(!" + _JSID + rb"\|\|" + _JSID + rb"!==void 0\)&&)"
-    rb"!0(?:/\*[a-z]*\*/| *),"
+    rb"\(?!0(?:/\*[a-z]*\*/| *)(?:\|\|[^,;]{1,100}\))?,"
 )
 _FLAG_WINDOW = 400
 def _auto_background_state(data):
