@@ -17,7 +17,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from utils._agent_kind import is_subagent  # noqa: E402
 
-os.environ["FORCE_BACKGROUND_BASH_CLAUDE_BIN"] = "/nonexistent/claude"
 
 
 def check(label, cond, detail=""):

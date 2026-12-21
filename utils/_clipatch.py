@@ -1,8 +1,7 @@
 """Ask whether a text patch from the claude-code-patches repo is in effect.
 
 Hooks sometimes need to know how the `claude` binary they are running under was
-patched, because a patch can remove the very problem the hook works around (see
-`force_background_bash.py`) or make its advice wrong (see `bgwatch_hint.py`).
+patched, because a patch can make the hook's advice wrong (see `bgwatch_hint.py`).
 
 Two things have to be true for a patch to be in effect, and checking only the
 first is the trap this module exists to avoid: the patched bytes must be present
@@ -46,9 +45,7 @@ _NAME_PREFIXES = (b"/$bunfs/", b"B:/~BUN/", b"B:\\~BUN\\")
 _SHIM_SUFFIXES = (".cmd", ".bat", ".ps1")
 _SHIM_EXE_RE = re.compile(r'"?([a-zA-Z]:\\[^"\r\n]*?claude\.exe)"?')
 
-# Generic override first, then the name `force_background_bash.py` shipped with
-# (its tests point it at a missing file to get stock rules).
-_BIN_ENV_VARS = ("CLAUDE_HOOKS_CLAUDE_BIN", "FORCE_BACKGROUND_BASH_CLAUDE_BIN")
+_BIN_ENV_VARS = ("CLAUDE_HOOKS_CLAUDE_BIN",)
 
 PATCHED = "patched"
 STOCK = "stock"

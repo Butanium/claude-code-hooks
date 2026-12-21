@@ -924,3 +924,16 @@ settings hook can stop that repeat; a Claude Mod can: `midturn-team-messages`
 it after the running step's tool results, so it is delivered once. The PostToolUse
 wiring is removed from settings.json; the file and its tests stay for reference.
 While both ran, the mod replaced this hook's injected copy with a one-line stub.
+
+## 2026-12-21 — force_background_bash.py: kill-class deny removed
+
+The hook denied >60s sync requests for commands the CLI used to SIGTERM at timeout
+(`$VAR` redirect target, git, some heredocs). The CLI dropped that rule in 2.1.270. Probed on
+2.1.354 with no working auto-background patch: an unquoted heredoc, a git command and a
+`$VAR` redirect, each with a 3s timeout and a 12s job, were all moved to the background and
+finished with exit 0. The deny only cost retries (twice in one session that day).
+
+They are now clamped to 60s like everything else. The auto-background patch detector went
+with the deny, its only consumer, so `patches/auto-background.py` no longer has a hook to
+keep in sync. Leading `sleep` was not probed (`force_background_sleep.py` backgrounds it
+first) and is still left unclamped. The in-process teammate rule is unchanged.

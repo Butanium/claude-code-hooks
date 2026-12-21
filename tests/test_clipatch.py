@@ -3,7 +3,7 @@
 
 A detector that answers only "patched / not patched" cannot tell "the binary is
 unpatched" from "my anchor moved and I can no longer look", and silently reports
-the second as the first. That is not hypothetical: `force_background_bash.py`'s
+the second as the first. That is not hypothetical: a former auto-background
 detector anchored on a `&&!/git/i.test(` literal, 2.1.270 deleted it, and every
 patched binary read as unpatched for a month with nothing anywhere saying so.
 
@@ -25,7 +25,6 @@ sys.path.insert(0, str(HOOKS))
 
 from bgwatch_hint import (_MONITOR_ANCHORS, _PRE_FLAG, _persistent_state, monitor_loaded_upfront,  # noqa: E402
                           monitor_persistent_available)
-from force_background_bash import auto_background_state  # noqa: E402
 from utils._clipatch import PATCHED, STOCK, UNKNOWN, claude_binary, inspect_cached, text_patch_state  # noqa: E402
 
 BIN_ENV = "CLAUDE_HOOKS_CLAUDE_BIN"
@@ -62,7 +61,6 @@ def persistent_state():
 os.environ[BIN_ENV] = "/nonexistent/claude"
 check("missing binary: monitor detector", monitor_state(), UNKNOWN)
 check("missing binary: monitor hint keeps the ToolSearch line", monitor_loaded_upfront(), False)
-check("missing binary: auto-background detector", auto_background_state(), UNKNOWN)
 check("missing binary: persistent detector", persistent_state(), UNKNOWN)
 check("missing binary: monitor hint keeps the 30-min timeout", monitor_persistent_available(), False)
 del os.environ[BIN_ENV]
@@ -73,7 +71,6 @@ if not claude_binary():
 else:
     print(f"     live binary: {os.path.realpath(claude_binary())}")
     check_in("live binary: monitor detector anchors", monitor_state(), (PATCHED, STOCK))
-    check_in("live binary: auto-background detector anchors", auto_background_state(), (PATCHED, STOCK))
     check_in("live binary: persistent detector anchors", persistent_state(), (PATCHED, STOCK, _PRE_FLAG))
 
 # --- a pristine .orig backup, if one is around, must read STOCK --------------
@@ -92,7 +89,6 @@ else:
     print(f"     stock binary: {orig}")
     check("stock binary: monitor detector", monitor_state(), STOCK)
     check("stock binary: monitor hint keeps the ToolSearch line", monitor_loaded_upfront(), False)
-    check_in("stock binary: auto-background detector", auto_background_state(), (STOCK,))
     check_in("stock binary: persistent detector", persistent_state(), (STOCK, _PRE_FLAG))
     del os.environ[BIN_ENV]
 

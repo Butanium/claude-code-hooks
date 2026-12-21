@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """hook-detectors: the hooks that read the claude binary for a CLI patch agree with the patch tests.
 
-Three hooks change what they do depending on whether a patch from
+Two hooks change what they do depending on whether a patch from
 claude-code-patches is in effect, and each finds out by matching bytes in the
 binary:
 
   bgwatch_hint.py             monitor-persistent  persistent=true vs a 30-min timeout in the hint
   bgwatch_hint.py             monitor-undefer     the "ToolSearch select:Monitor first" line
-  force_background_bash.py    auto-background     which commands it still has to deny
   agent_worktree_teammate.py  teammate-cwd        whether a worktree teammate starts in its worktree
 
 A patch that gets re-anchored for a new claude version leaves these matchers
@@ -38,7 +37,7 @@ sys.path.insert(0, str(HOOKS))
 from _harness import INCONCLUSIVE, PATCHED, STOCK, Verdict  # noqa: E402  (patches repo, tests/)
 
 PATCH = "hook-detectors"
-COVERS = ("monitor-persistent", "monitor-undefer", "auto-background", "teammate-cwd")
+COVERS = ("monitor-persistent", "monitor-undefer", "teammate-cwd")
 
 
 def detectors():
@@ -48,12 +47,10 @@ def detectors():
     this test's row instead of stopping the suite from loading."""
     import agent_worktree_teammate
     import bgwatch_hint
-    import force_background_bash
 
     return (
         ("monitor-persistent", "bgwatch_hint.py", bgwatch_hint._persistent_state),
         ("monitor-undefer", "bgwatch_hint.py", bgwatch_hint._undefer_state),
-        ("auto-background", "force_background_bash.py", force_background_bash._auto_background_state),
         ("teammate-cwd", "agent_worktree_teammate.py",
          lambda data: PATCHED if agent_worktree_teammate._teammate_cwd_state(data) else STOCK),
     )
