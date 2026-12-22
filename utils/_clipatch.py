@@ -19,6 +19,10 @@ this file's ancestor read every patched binary as unpatched for a month after
 2.1.270 deleted the string it anchored on. Callers that can afford to say
 something about `unknown` should; callers that can't should at least not treat
 it as a confident "unpatched".
+
+From 2.1.339 on the binary holds no JS text: no byte patch can be in it, and the
+cli-patch-mods plugin provides the same behaviors instead. `mod_in_effect` asks for
+those; it is about the running session, not about the installed binary.
 """
 
 from __future__ import annotations
@@ -50,6 +54,26 @@ _BIN_ENV_VARS = ("CLAUDE_HOOKS_CLAUDE_BIN",)
 PATCHED = "patched"
 STOCK = "stock"
 UNKNOWN = "unknown"
+
+
+def mod_in_effect(patch):
+    """Whether a plugin provides `patch` in this session. cli-patch-mods sets
+    CLAUDE_CLI_PATCH_MODS to `<pid of its claude>:<patch>,<patch>,…`, monitor-persistent
+    CLAUDE_CLI_PATCH_MODS_MONITOR, and the hooks and commands of that process inherit
+    them; the pid keeps a claude started from here without the plugin from believing
+    its parent's list."""
+    for var in ("CLAUDE_CLI_PATCH_MODS", "CLAUDE_CLI_PATCH_MODS_MONITOR"):
+        pid, _, names = os.environ.get(var, "").partition(":")
+        if pid and pid == os.environ.get("CLAUDE_PID") and patch in names.split(","):
+            return True
+    return False
+
+
+def carries_js(data):
+    """False for a build compiled ahead of time (2.1.339+), whose bytes say nothing about patches.
+    Every bundled module's text starts with `// @bun` (thousands of them); without the text only
+    the handful in Bun's own runtime is left."""
+    return data.count(b"// @bun") > 100
 
 
 def bun_module_bytecode_len(data, off):

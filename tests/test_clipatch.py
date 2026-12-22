@@ -11,9 +11,10 @@ So each detector returns UNKNOWN for "anchor gone", and this file is what makes
 UNKNOWN loud: against the live binary, every detector must land on PATCHED or
 STOCK. Run it after a claude update — a failure here means upstream moved the
 code and the detector needs re-anchoring, whether or not the patch itself still
-applies.
+applies. From 2.1.339 on the binary holds no JavaScript to look at: there UNKNOWN is
+the right answer, and the hooks ask the running session instead (`mod_in_effect`).
 
-Run: python3 tests/test_clipatch.py
+Run: python3 tests/test_clipatch.py   (another binary: CLAUDE_HOOKS_CLAUDE_BIN=<path> in front)
 """
 
 import os
@@ -25,9 +26,13 @@ sys.path.insert(0, str(HOOKS))
 
 from bgwatch_hint import (_MONITOR_ANCHORS, _PRE_FLAG, _persistent_state, monitor_loaded_upfront,  # noqa: E402
                           monitor_persistent_available)
-from utils._clipatch import PATCHED, STOCK, UNKNOWN, claude_binary, inspect_cached, text_patch_state  # noqa: E402
+from utils._clipatch import (PATCHED, STOCK, UNKNOWN, carries_js, claude_binary, inspect_cached,  # noqa: E402
+                             mod_in_effect, text_patch_state)
 
 BIN_ENV = "CLAUDE_HOOKS_CLAUDE_BIN"
+MODS_ENV = ("CLAUDE_CLI_PATCH_MODS", "CLAUDE_CLI_PATCH_MODS_MONITOR", "CLAUDE_PID")
+for k in MODS_ENV:  # the detectors must not hear of the mods of the session this runs in
+    os.environ.pop(k, None)
 failures = []
 
 
@@ -58,16 +63,35 @@ def persistent_state():
 
 
 # --- a missing binary is UNKNOWN, and never a confident "unpatched" ----------
+given = os.environ.get(BIN_ENV)
 os.environ[BIN_ENV] = "/nonexistent/claude"
 check("missing binary: monitor detector", monitor_state(), UNKNOWN)
 check("missing binary: monitor hint keeps the ToolSearch line", monitor_loaded_upfront(), False)
 check("missing binary: persistent detector", persistent_state(), UNKNOWN)
 check("missing binary: monitor hint keeps the 30-min timeout", monitor_persistent_available(), False)
 del os.environ[BIN_ENV]
+if given:
+    os.environ[BIN_ENV] = given
+
+# --- what the session's plugins say about themselves -------------------------
+os.environ.update(CLAUDE_CLI_PATCH_MODS="41:monitor-undefer,task-nag", CLAUDE_CLI_PATCH_MODS_MONITOR="41:monitor-persistent",
+                  CLAUDE_PID="41")
+check("mods: a named behavior is in effect", mod_in_effect("monitor-undefer"), True)
+check("mods: so is the other plugin's", monitor_persistent_available(), True)
+check("mods: one that is not named is not", mod_in_effect("teammate-cwd"), False)
+os.environ["CLAUDE_PID"] = "42"
+check("mods: another claude's list does not count", mod_in_effect("monitor-undefer"), False)
+for k in MODS_ENV:
+    os.environ.pop(k, None)
+check("mods: no list, nothing in effect", mod_in_effect("monitor-undefer"), False)
 
 # --- the live binary must be legible to every detector -----------------------
 if not claude_binary():
     print("skip claude binary not found — live-binary assertions skipped")
+elif not carries_js(Path(claude_binary()).read_bytes()):
+    print(f"     live binary, without JavaScript: {os.path.realpath(claude_binary())}")
+    check("live binary: monitor detector doesn't guess", monitor_state(), UNKNOWN)
+    check("live binary: persistent detector doesn't guess", persistent_state(), UNKNOWN)
 else:
     print(f"     live binary: {os.path.realpath(claude_binary())}")
     check_in("live binary: monitor detector anchors", monitor_state(), (PATCHED, STOCK))

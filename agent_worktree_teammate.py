@@ -31,7 +31,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
-from utils._clipatch import module_runs_from_source  # noqa: E402
+from utils._clipatch import mod_in_effect, module_runs_from_source  # noqa: E402
 
 MARKER = b"/*T7cwd"  # kept in sync with patches/teammate-cwd.py in claude-code-patches
 
@@ -114,6 +114,8 @@ def _teammate_cwd_state(data: bytes) -> bool:
 
 
 def running_binary_patched() -> bool:
+    if mod_in_effect("teammate-cwd"):
+        return True
     exe = _claude_ancestor_exe()
     if not exe:
         return False

@@ -37,6 +37,7 @@ sys.path.insert(0, str(HOOKS))
 from _harness import INCONCLUSIVE, PATCHED, STOCK, Verdict  # noqa: E402  (patches repo, tests/)
 
 PATCH = "hook-detectors"
+NEEDS_SOURCE = True  # without JS text the hooks ask the session instead; tests/test_mods_announced.py covers that
 COVERS = ("monitor-persistent", "monitor-undefer", "teammate-cwd")
 
 

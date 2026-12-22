@@ -3,6 +3,23 @@
 Append-only. What changed, why, and the gotcha — the reasoning that would
 otherwise end up as a comment in the hook.
 
+## 2026-12-21 — the hooks ask the session, not only the binary, what is patched
+
+From 2.1.339 on the `claude` binary holds no JavaScript, so no byte patch can be in it. The
+plugins cli-patch-mods and monitor-persistent (claude-code-patches repo, `mods/`) do the same
+things as function hooks, and tell the session's shell hooks what they do in
+`CLAUDE_CLI_PATCH_MODS` and `CLAUDE_CLI_PATCH_MODS_MONITOR`: `<pid of its claude>:<name>,<name>`.
+
+- `utils/_clipatch.py`: `mod_in_effect(name)` reads those. It compares the pid with
+  `CLAUDE_PID`, because a claude started from the session without the plugins inherits both
+  variables. `carries_js(data)` tells a build without source from one whose anchors moved.
+- `bgwatch_hint.py` and `agent_worktree_teammate.py` ask `mod_in_effect` first, then look at
+  the binary as before, so they are right on both kinds of build.
+- `tests/test_clipatch.py` expects UNKNOWN from the binary detectors on a build without
+  source, and tests the variables. `CLAUDE_HOOKS_CLAUDE_BIN=<path>` points it at another binary.
+- `tests/clipatch/test_worktree_teammate.py` is new: an `isolation: "worktree"` spawn ends in a
+  teammate pane inside its worktree, for the byte patch and for the plugin.
+
 ## 2026-09-30 — sync_config.py: opt-in `autopush` for private submodules
 
 A session bumped a private submodule's gitlink without pushing the submodule. The

@@ -32,8 +32,8 @@ import tempfile
 import time
 
 from utils._agent_kind import is_in_process_teammate
-from utils._clipatch import (PATCHED, STOCK, UNKNOWN, inspect_cached, module_runs_from_source, text_patch_state,
-                             text_patch_state_in)
+from utils._clipatch import (PATCHED, STOCK, UNKNOWN, carries_js, inspect_cached, mod_in_effect,
+                             module_runs_from_source, text_patch_state, text_patch_state_in)
 
 # --- is Monitor loaded up front, or behind ToolSearch? ------------------------
 # Monitor ships deferred, so stock the model must spend a `ToolSearch
@@ -67,7 +67,7 @@ def monitor_loaded_upfront() -> bool:
     """True only when we positively confirmed the undefer patch is in effect.
     UNKNOWN (anchor moved, binary unreadable) keeps the ToolSearch line, which
     is the harmless answer: at worst it restates something already true."""
-    return any(
+    return mod_in_effect("monitor-undefer") or any(
         text_patch_state(stock, patched, f"monitor_undefer_{i}") == PATCHED
         for i, (stock, patched) in enumerate(_MONITOR_ANCHORS)
     )
@@ -100,16 +100,17 @@ def _persistent_state(data):
         return PATCHED if module_runs_from_source(data, m.start()) else STOCK
     if _PERSIST_STOCK_RE.search(data):
         return STOCK
-    if _PERSIST_FLAG not in data:
+    if _PERSIST_FLAG not in data and carries_js(data):
         return _PRE_FLAG
     return UNKNOWN
 
 
 def monitor_persistent_available() -> bool:
     """True when `persistent: true` gives a watch with no deadline: a pre-2.1.271
-    binary, or a 2.1.271+ one carrying the monitor-persistent patch. STOCK and
-    UNKNOWN both get the capped form of the hint, which is the harmless answer."""
-    return inspect_cached("monitor_persistent", _persistent_state) in (PATCHED, _PRE_FLAG)
+    binary, a 2.1.271+ one carrying the monitor-persistent patch, or a session with
+    the mod that replaces it. STOCK and UNKNOWN both get the capped form of the hint,
+    which is the harmless answer."""
+    return mod_in_effect("monitor-persistent") or inspect_cached("monitor_persistent", _persistent_state) in (PATCHED, _PRE_FLAG)
 
 
 def output_file(session_id: str, task_id: str, cwd: str) -> str:
