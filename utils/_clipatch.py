@@ -116,8 +116,19 @@ def module_runs_from_source(data, off):
     return bun_module_bytecode_len(data, off) == 0
 
 
+def _running_binary():
+    """The bundle of the claude this hook runs under, where /proc tells (Linux). A session started
+    before an update goes on running the old one."""
+    try:
+        exe = os.readlink(f"/proc/{int(os.environ['CLAUDE_PID'])}/exe")
+    except (KeyError, ValueError, OSError):
+        return None
+    # Replaced on disk since it started, the link reads "<path> (deleted)".
+    return exe if os.path.isfile(exe) and "claude" in exe else None
+
+
 def claude_binary():
-    """Path of the live claude bundle, or None.
+    """Path of the live claude bundle, or None: the one this session runs, else the installed one.
 
     `which claude` can land on a Windows launcher shim — a one-line .cmd that
     execs the real .exe — which carries no Bun module graph at all, so scanning
@@ -129,6 +140,9 @@ def claude_binary():
         override = os.environ.get(var)
         if override:
             return override
+    running = _running_binary()
+    if running:
+        return running
     which = shutil.which("claude")
     if which:
         if os.path.splitext(which)[1].lower() in _SHIM_SUFFIXES:

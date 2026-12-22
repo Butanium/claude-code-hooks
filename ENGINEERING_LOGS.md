@@ -13,6 +13,8 @@ things as function hooks, and tell the session's shell hooks what they do in
 - `utils/_clipatch.py`: `mod_in_effect(name)` reads those. It compares the pid with
   `CLAUDE_PID`, because a claude started from the session without the plugins inherits both
   variables. `carries_js(data)` tells a build without source from one whose anchors moved.
+- `claude_binary()` prefers the binary the hook's own claude runs (`/proc/$CLAUDE_PID/exe`) to the
+  installed one: a session started before an update keeps the old binary for hours or days.
 - `bgwatch_hint.py` and `agent_worktree_teammate.py` ask `mod_in_effect` first, then look at
   the binary as before, so they are right on both kinds of build.
 - `tests/test_clipatch.py` expects UNKNOWN from the binary detectors on a build without
