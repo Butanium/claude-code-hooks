@@ -357,6 +357,15 @@ def save_manifest(manifest: dict[str, list[int]]) -> None:
     tmp.replace(MANIFEST_FILE)
 
 
+def may_shrink(rel: str, size: int) -> bool:
+    """Whether a smaller local copy may replace the remote one.
+
+    Transcripts are append-only, so a smaller .jsonl is truncation and never goes up.
+    Other files (memory notes, titles, workflow state) are rewritten in place.
+    """
+    return not rel.endswith(".jsonl") and size > 0
+
+
 def select_uploads(
     local: dict[str, tuple[Path, int, int]],
     remote: dict[str, int],
@@ -375,7 +384,7 @@ def select_uploads(
         if entry is not None:
             if entry == [size, mtime]:
                 continue
-            if size < entry[0]:
+            if size < entry[0] and not may_shrink(rel, size):
                 log(f"{rel} shrank since its last upload ({entry[0]} -> {size} bytes); not overwriting")
                 continue
             changed.append(rel)
@@ -386,7 +395,7 @@ def select_uploads(
         redacted_size = len(redact_secrets(path.read_bytes())[0])
         if redacted_size == remote[rel]:
             manifest[rel] = [size, mtime]
-        elif redacted_size > remote[rel]:
+        elif redacted_size > remote[rel] or may_shrink(rel, redacted_size):
             changed.append(rel)
         else:
             log(f"{rel} is smaller than its remote copy ({redacted_size} < {remote[rel]}); not overwriting")

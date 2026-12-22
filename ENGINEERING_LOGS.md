@@ -956,3 +956,17 @@ They are now clamped to 60s like everything else. The auto-background patch dete
 with the deny, its only consumer, so `patches/auto-background.py` no longer has a hook to
 keep in sync. Leading `sleep` was not probed (`force_background_sleep.py` backgrounds it
 first) and is still left unclamped. The in-process teammate rule is unchanged.
+
+## 2026-12-22 — backups let non-transcript files shrink
+
+The never-push-a-smaller-file guard (2026-09-22) was written for transcripts,
+which are append-only, and also applied to the `memory/*.md`, `*.json` and
+`*.txt` files added to the backup in the same change. Those are rewritten in
+place and often get shorter: on this box 18 memory files and 3 small json files
+were stuck on old versions, one memory file since 25 November (31 KB remote,
+10 KB local). Found by restoring the porch from the backup onto an empty
+machine. `may_shrink()` now lets any non-`.jsonl` file replace a larger remote
+copy unless it is empty; `.jsonl` keeps the guard. Old versions stay in the
+dataset's git history. Some transcripts do shrink on purpose (four porch glance
+forks were slimmed on disk on 2026-11-08, 35 MB to under 1 MB); the guard keeps
+their full copies on the remote, which costs storage only.

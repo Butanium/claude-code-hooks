@@ -54,6 +54,23 @@ def main():
     assert "remote_bigger.jsonl" not in manifest and "remote_bigger.jsonl" not in changed
     assert "man_shrunk.jsonl" not in changed
 
+    # files that are rewritten in place (memory notes, titles) may shrink; an empty one may not
+    local = {
+        "m/memory/shrunk.md": mk("shrunk.md", b"z"),
+        "m/memory/remote_bigger.md": mk("remote_bigger.md", b"q"),
+        "m/memory/emptied.md": mk("emptied.md", b""),
+        "m/memory/remote_bigger_empty.md": mk("remote_bigger_empty.md", b""),
+        "m/custom-title.json": mk("custom-title.json", b"{}"),
+    }
+    remote = {
+        "m/memory/shrunk.md": 5, "m/memory/remote_bigger.md": 9, "m/memory/emptied.md": 5,
+        "m/memory/remote_bigger_empty.md": 9, "m/custom-title.json": 40,
+    }
+    manifest = {"m/memory/shrunk.md": [5, 0], "m/memory/emptied.md": [5, 0], "m/custom-title.json": [40, 0]}
+    new, changed = b.select_uploads(local, remote, manifest)
+    assert new == [], new
+    assert sorted(changed) == ["m/custom-title.json", "m/memory/remote_bigger.md", "m/memory/shrunk.md"], changed
+
     body = "- a/b/tool-results/x.txt (ref: 1)\n- c.jsonl (ref: 2)"
     assert b._OFFENDING_FILE_RE.findall(body) == ["a/b/tool-results/x.txt", "c.jsonl"]
     print("OK")
